@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Lars-Erik Karlsson (experimental fork changes)
 // UV380 family keypad, side keys, PTT and encoder (docs/spec/hardware-dm1701.md section 10); the matrix is the board's
 // (uvf_key_matrix)
 // The keypad columns are the LCD data lines D0..D7: the shared scan (platform/stm32f4/fsmc_keypad) borrows them.
@@ -23,6 +24,15 @@ static const stm32_fsmc_keypad_cfg_t keypad = {
 
 static uint32_t last_raw;
 static uint32_t stable;
+#if defined(UVF_KEYPAD_DIAG) && UVF_KEYPAD_DIAG
+// One aligned word, updated by the input task before debouncing.
+// Diagnostics reads a coherent snapshot without touching the LCD bus.
+static volatile uint32_t raw_rows_snapshot;
+uint32_t uvf_keypad_raw_rows(void)
+{
+	return raw_rows_snapshot;
+}
+#endif
 
 // Encoder (spec 10.3): both lines on both edges, a table decoder (drivers/input/quadrature) with two steps per detent,
 // resting where A == B. The interrupt is the only writer of enc; the input task takes detents with enc_taken
@@ -56,7 +66,13 @@ static void init(void)
 // Called every 10 ms: a change is reported once two scans in a row agree
 static uint32_t scan(void)
 {
+#if defined(UVF_KEYPAD_DIAG) && UVF_KEYPAD_DIAG
+	uint8_t rows[ROW_COUNT];
+	uint32_t raw = stm32_fsmc_keypad_scan(&keypad, rows);
+	raw_rows_snapshot = (uint32_t)rows[0] | ((uint32_t)rows[1] << 8) | ((uint32_t)rows[2] << 16);
+#else
 	uint32_t raw = stm32_fsmc_keypad_scan(&keypad, NULL);
+#endif
 	if (!PIN_READ(PIN_PTT) || !PIN_READ(PIN_PTT_EXT)) {
 		raw |= 1u << KEY_PTT;
 	}

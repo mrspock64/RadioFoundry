@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Lars-Erik Karlsson (experimental fork changes)
 // The UV380 board family's shared code: STM32F405 + HR_C6000 + one AT1846S for both bands, 160x128 color LCD on the
 // FSMC, keypad on the LCD data lines, 16 MB SPI NOR. The DM-1701 / RT84 (boards/dm1701) and the MD-UV380 / MD-UV390 /
 // RT3S (boards/mduv380) are this board with different data: those differences are uvf_variant_t below, and everything
@@ -71,6 +72,9 @@ int16_t uvf_temperature_c10(void);
 // Ops each board file provides (display_uvf.c, input_uvf.c, radio_uvf.c, power_uvf.c)
 extern const hal_display_t uvf_display;
 extern const hal_input_t uvf_input;
+#if defined(UVF_KEYPAD_DIAG) && UVF_KEYPAD_DIAG
+uint32_t uvf_keypad_raw_rows(void);
+#endif
 extern const hal_radio_t uvf_radio;
 extern const hal_power_t uvf_power;
 extern const hal_audio_t uvf_audio;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Lars-Erik Karlsson (experimental fork changes)
 // A key matrix on the FSMC data lines (fsmc_keypad.h; docs/spec/hardware-dm1701.md 10.1)
 #include "fsmc_keypad.h"
 #include "hal_time.h"
@@ -10,6 +11,17 @@
 #define PUPDR_NONE	0u
 #define PUPDR_DOWN	2u
 #define FSMC_AF		12u
+
+// Opt-in bench experiments for MD-UV390 Plus 10 W, row 0 only.
+#ifndef UVF_KEYPAD_TEST
+#define UVF_KEYPAD_TEST 0
+#endif
+#if UVF_KEYPAD_TEST < 0 || UVF_KEYPAD_TEST > 2
+#error Unsupported UVF_KEYPAD_TEST
+#endif
+#if UVF_KEYPAD_TEST && (!defined(RFOUNDRY_POWER_10W) || !RFOUNDRY_POWER_10W)
+#error UVF_KEYPAD_TEST requires the 10 W build
+#endif
 
 // Two-bit fields (MODER, PUPDR) of every pin in mask set to value
 static uint32_t field2(uint32_t reg, uint16_t mask, uint32_t value)
@@ -94,9 +106,24 @@ uint32_t stm32_fsmc_keypad_scan(const stm32_fsmc_keypad_cfg_t *cfg, uint8_t *raw
 	for (int r = 0; r < cfg->rows; r++) {
 		GPIO_TypeDef *port = cfg->row_port[r];
 		uint16_t pin = cfg->row_pin[r];
+#if UVF_KEYPAD_TEST == 1
+		// Match the OpenGD77 row output electrical configuration, without
+		// changing the polarity, pulls, discharge timing or other rows.
+		if (r == 0) {
+			uint32_t primask = __get_PRIMASK();
+			__disable_irq();
+			port->OTYPER &= ~(uint32_t)pin; // push-pull
+			port->OSPEEDR = field2(port->OSPEEDR, pin, 0u); // low speed
+			__set_PRIMASK(primask);
+		}
+#endif
 		port->BSRR = pin;
 		set_mode(port, pin, MODER_OUTPUT, PUPDR_NONE);
+#if UVF_KEYPAD_TEST == 2
+		hal_delay_us(r == 0 ? 30 : 5);
+#else
 		hal_delay_us(5);
+#endif
 		uint8_t cols = read_columns();
 		// Drive the row low before letting go: a row released while high stays charged, and through a pressed key
 		// the next row's scan saw it (every key also read as the one below it, seen on the bench 2026-10-09)

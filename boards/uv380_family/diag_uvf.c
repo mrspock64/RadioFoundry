@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Lars-Erik Karlsson (experimental fork changes)
 // UV380 family diagnostics page lines: raw readings for bench checks (no bus traffic; everything is cached elsewhere)
 #include <stddef.h>
 #include "uvf.h"
@@ -168,6 +169,18 @@ bool uvf_diag_line(uint8_t i, char *buf, uint8_t len)
 		put(&o, hse[uvf_hse_mode() % 3u]);
 		break;
 	}
+#if defined(UVF_KEYPAD_DIAG) && UVF_KEYPAD_DIAG
+	case 13: {
+		uint32_t rows = uvf_keypad_raw_rows();
+		put(&o, "A6:");
+		put_x(&o, rows, 2);
+		put(&o, " D2:");
+		put_x(&o, rows >> 8, 2);
+		put(&o, " D3:");
+		put_x(&o, rows >> 16, 2);
+		break;
+	}
+#endif
 	default:
 		return false;
 	}
